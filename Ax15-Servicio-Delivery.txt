@@ -1,0 +1,1364 @@
+===== .vscode\settings.json =====
+{
+  "cSpell.words": ["codepaths", "parametro"],
+  "terminal.integrated.defaultProfile.windows": "Command Prompt"
+}
+
+
+===== dist\controllers\cDelivery.js =====
+import mDelivery from "../models/mDelivery.js";
+export default class cDelivery {
+    mDelivery = new mDelivery();
+    vDelivery;
+    cEnvio;
+    constructor(vistaDelivery, controladorEnvio) {
+        this.vDelivery = vistaDelivery;
+        this.cEnvio = controladorEnvio;
+        this.vDelivery.onNuevoEnvio(() => this.procesar1Envio());
+    }
+    procesar1Envio() {
+        this.cEnvio.solicitarEnvio((envio) => {
+            if (envio !== null) {
+                this.mDelivery.procesarEnvio(envio);
+                this.vDelivery.reportar({
+                    numeroGuia: envio.numeroGuia,
+                    montoPedido: envio.calcularCostoEnvioDeGuia(),
+                    tiempoEstimado: envio.tiempoEstimado(),
+                    totalEnviosPorMotos: this.mDelivery.totalEnviosPorMotos(),
+                    totalEnviosPorBicis: this.mDelivery.totalEnviosPorBicis(),
+                    promedioCostoDeEnvios: this.mDelivery.promedioCostoDeEnvios(),
+                    promedioTiempoEntregaBici: this.mDelivery.promedioTiempoEntregaBici(),
+                    promedioTiempo: this.mDelivery.promedioTiempo(),
+                });
+            }
+        });
+    }
+}
+//# sourceMappingURL=cDelivery.js.map
+
+===== dist\controllers\cEnvio.js =====
+import { mMoto } from "../models/mMoto.js";
+import { mBici } from "../models/mBici.js";
+export default class cEnvio {
+    vista;
+    callback;
+    constructor(vista) {
+        this.vista = vista;
+        this.vista.onCancelar(() => this.btCancelarOnClick());
+        this.vista.onAceptar(() => this.btAceptarOnClick());
+    }
+    solicitarEnvio(callback) {
+        this.callback = callback;
+        this.vista.mostrar();
+    }
+    btCancelarOnClick() {
+        this.callback(null);
+        this.vista.ocultar();
+    }
+    btAceptarOnClick() {
+        let envio;
+        if (this.vista.tipoEnvio === "Moto") {
+            envio = new mMoto({
+                numeroGuia: this.vista.numeroGuia,
+                montoPedido: this.vista.montoPedido,
+                distancia: this.vista.distancia,
+            });
+        }
+        else {
+            envio = new mBici({
+                numeroGuia: this.vista.numeroGuia,
+                montoPedido: this.vista.montoPedido,
+                bolsoTermico: this.vista.bolsoTermico,
+                horaPico: this.vista.horaPico,
+                tiempoEntregaMin: this.vista.tiempoEntregaMin,
+            });
+        }
+        this.callback(envio);
+        this.vista.ocultar();
+    }
+}
+//# sourceMappingURL=cEnvio.js.map
+
+===== dist\interfaces\iDelivery.js =====
+export {};
+//# sourceMappingURL=iDelivery.js.map
+
+===== dist\interfaces\iEnvio.js =====
+export {};
+//# sourceMappingURL=iEnvio.js.map
+
+===== dist\models\mBici.js =====
+// CLASE MENOR DERIVADA — mBici.ts
+import { mEnvio } from "./mEnvio.js";
+export class mBici extends mEnvio {
+    _bolsoTermico = false;
+    _horaPico = false;
+    _tiempoEntregaMin = 0;
+    constructor({ numeroGuia, montoPedido, bolsoTermico, horaPico, tiempoEntregaMin, }) {
+        super({ numeroGuia, montoPedido });
+        this._bolsoTermico = bolsoTermico;
+        this._horaPico = horaPico;
+        this._tiempoEntregaMin = tiempoEntregaMin;
+    }
+    set bolsoTermico(value) {
+        this._bolsoTermico = value;
+    }
+    get bolsoTermico() {
+        return this._bolsoTermico;
+    }
+    set horaPico(value) {
+        this._horaPico = value;
+    }
+    get horaPico() {
+        return this._horaPico;
+    }
+    set tiempoEntregaMin(value) {
+        this._tiempoEntregaMin = value;
+    }
+    get tiempoEntregaMin() {
+        return this._tiempoEntregaMin;
+    }
+    calcularCostoEnvioDeGuia() {
+        return this.costoEnvioDeGuia
+            + (this.bolsoTermico ? 1 : 0)
+            + (this.horaPico ? 1.25 : 0);
+    }
+    tiempoEstimado() {
+        return this.tiempoBase + 12
+            + (this.horaPico ? 5 : 0)
+            + (this.bolsoTermico ? 2 : 0);
+    }
+}
+//# sourceMappingURL=mBici.js.map
+
+===== dist\models\mDelivery.js =====
+// CLASE MAYOR — mDelivery.ts
+// Acumula y procesa cualquier envio de forma polimórfica (sin arrays).
+import { mBici } from "./mBici.js";
+import { mMoto } from "./mMoto.js";
+export default class mDelivery {
+    acEnviosMoto = 0;
+    acEnviosBici = 0;
+    acEnviosGuia = 0;
+    cntTotalEnviosGuia = 0;
+    acTiempoEntregaBici = 0;
+    cntRegistroBici = 0;
+    acTiempoEstimado = 0;
+    cntTiempoPromedio = 0;
+    procesarEnvio(envio) {
+        if (envio instanceof mMoto) {
+            this.acEnviosMoto += envio.calcularCostoEnvioDeGuia();
+        }
+        else if (envio instanceof mBici) {
+            this.acEnviosBici += envio.calcularCostoEnvioDeGuia();
+        }
+        this.acEnviosGuia += envio.calcularCostoEnvioDeGuia();
+        this.cntTotalEnviosGuia++;
+        if (envio instanceof mBici) {
+            this.acTiempoEntregaBici += envio.tiempoEntregaMin;
+            this.cntRegistroBici++;
+        }
+        this.acTiempoEstimado += envio.tiempoEstimado();
+        this.cntTiempoPromedio++;
+    }
+    totalEnviosPorMotos() {
+        return this.acEnviosMoto;
+    }
+    totalEnviosPorBicis() {
+        return this.acEnviosBici;
+    }
+    promedioCostoDeEnvios() {
+        if (this.cntTotalEnviosGuia > 0)
+            return (this.acEnviosGuia / this.cntTotalEnviosGuia);
+        return 0;
+    }
+    promedioTiempoEntregaBici() {
+        if (this.cntRegistroBici > 0)
+            return (this.acTiempoEntregaBici / this.cntRegistroBici);
+        return 0;
+    }
+    promedioTiempo() {
+        if (this.cntTiempoPromedio > 0)
+            return (this.acTiempoEstimado / this.cntTiempoPromedio);
+        return 0;
+    }
+}
+//# sourceMappingURL=mDelivery.js.map
+
+===== dist\models\mEnvio.js =====
+// CLASE MENOR BASE — mEnvio.ts
+export class mEnvio {
+    _numeroGuia = "";
+    _montoPedido = 0;
+    constructor({ numeroGuia, montoPedido, }) {
+        this._numeroGuia = numeroGuia.trim();
+        this._montoPedido = +montoPedido;
+    }
+    set numeroGuia(value) {
+        this._numeroGuia = value.trim();
+    }
+    get numeroGuia() {
+        return this._numeroGuia;
+    }
+    set montoPedido(value) {
+        this._montoPedido = +value;
+    }
+    get montoPedido() {
+        return this._montoPedido;
+    }
+    get costoEnvioDeGuia() {
+        return 2;
+    }
+    get tiempoBase() {
+        return 10;
+    }
+}
+//# sourceMappingURL=mEnvio.js.map
+
+===== dist\models\mMoto.js =====
+// CLASE MENOR DERIVADA — mMoto.ts
+import { mEnvio } from "./mEnvio.js";
+export class mMoto extends mEnvio {
+    _distancia = 0;
+    constructor({ numeroGuia, montoPedido, distancia, }) {
+        super({ numeroGuia, montoPedido });
+        this._distancia = distancia;
+    }
+    set distancia(value) {
+        this._distancia = +value;
+    }
+    get distancia() {
+        return this._distancia;
+    }
+    calcularCostoEnvioDeGuia() {
+        return this.costoEnvioDeGuia
+            + (this.distancia * 0.50)
+            - (this.montoPedido > 25 ? 1.50 : 0);
+    }
+    tiempoEstimado() {
+        return this.tiempoBase
+            + (this.distancia * 1.50)
+            - (this.montoPedido > 25 ? 2 : 0);
+    }
+}
+//# sourceMappingURL=mMoto.js.map
+
+===== dist\views\vDeliveryBoostrap.js =====
+export default class Cl_vDeliveryBootstrap {
+    lbltotalEnviosPorMotos;
+    lbltotalEnviosPorBicis;
+    lblpromedioCostoDeEnvios;
+    lblpromedioTiempoEntregaBici;
+    lblpromedioTiempo;
+    listaGuias;
+    btNuevoEnvio;
+    vista;
+    constructor() {
+        this.vista = document.getElementById("app-bootstrap");
+        this.btNuevoEnvio = document.getElementById("body_btNuevoEnvio");
+        this.lbltotalEnviosPorMotos = document.getElementById("body_lbltotalEnviosPorMotos");
+        this.lbltotalEnviosPorBicis = document.getElementById("body_lbltotalEnviosPorBicis");
+        this.lblpromedioCostoDeEnvios = document.getElementById("body_lblpromedioCostoDeEnvios");
+        this.lblpromedioTiempoEntregaBici = document.getElementById("body_lblpromedioTiempoEntregaBici");
+        this.lblpromedioTiempo = document.getElementById("body_lblpromedioTiempo");
+        this.listaGuias = document.getElementById("body_listaGuias");
+    }
+    onNuevoEnvio(callback) {
+        this.btNuevoEnvio.onclick = callback;
+    }
+    reportar({ numeroGuia, montoPedido, tiempoEstimado, totalEnviosPorMotos, totalEnviosPorBicis, promedioCostoDeEnvios, promedioTiempoEntregaBici, promedioTiempo, }) {
+        const item = document.createElement("tr");
+        item.innerHTML = ` <td>${numeroGuia}</td>
+        <td class="text-start"> $${montoPedido.toFixed(2)}</td>
+        <td class="text-start"> ${tiempoEstimado} min</td> `;
+        this.listaGuias.append(item);
+        this.lbltotalEnviosPorMotos.innerHTML = `$${totalEnviosPorMotos.toFixed(2)}`;
+        this.lbltotalEnviosPorBicis.innerHTML = `$${totalEnviosPorBicis.toFixed(2)}`;
+        this.lblpromedioCostoDeEnvios.innerHTML = `$${promedioCostoDeEnvios.toFixed(2)}`;
+        this.lblpromedioTiempoEntregaBici.innerHTML = `${promedioTiempoEntregaBici.toFixed(2)} min`;
+        this.lblpromedioTiempo.innerHTML = `${promedioTiempo.toFixed(2)} min`;
+    }
+}
+//# sourceMappingURL=vDeliveryBoostrap.js.map
+
+===== dist\views\vDeliveryPlain.js =====
+export default class vDeliveryPlain {
+    vista;
+    btNuevoEnvio;
+    lbldetalle;
+    lbltotalEnviosPorMotos;
+    lbltotalEnviosPorBicis;
+    lblpromedioCostoDeEnvios;
+    lblpromedioTiempoEntregaBici;
+    lblpromedioTiempo;
+    constructor() {
+        this.vista = document.getElementById("body");
+        this.btNuevoEnvio = document.getElementById("body_btNuevoEnvio");
+        this.lbldetalle = document.getElementById("body_lbldetalle");
+        this.lbltotalEnviosPorMotos = document.getElementById("body_lbltotalEnviosPorMotos");
+        this.lbltotalEnviosPorBicis = document.getElementById("body_lbltotalEnviosPorBicis");
+        this.lblpromedioCostoDeEnvios = document.getElementById("body_lblpromedioCostoDeEnvios");
+        this.lblpromedioTiempoEntregaBici = document.getElementById("body_lblpromedioTiempoEntregaBici");
+        this.lblpromedioTiempo = document.getElementById("body_lblpromedioTiempo");
+    }
+    onNuevoEnvio(callback) {
+        this.btNuevoEnvio.onclick = callback;
+    }
+    reportar({ numeroGuia, montoPedido, tiempoEstimado, totalEnviosPorMotos, totalEnviosPorBicis, promedioCostoDeEnvios, promedioTiempoEntregaBici, promedioTiempo, }) {
+        const item = document.createElement("div");
+        item.innerHTML = `Guía ${numeroGuia}: <strong>$${montoPedido.toFixed(2)}</strong> -> <strong>${tiempoEstimado} min</strong>`;
+        this.lbldetalle.appendChild(item);
+        this.lbltotalEnviosPorMotos.innerHTML = `$${totalEnviosPorMotos.toFixed(2)}`;
+        this.lbltotalEnviosPorBicis.innerHTML = `$${totalEnviosPorBicis.toFixed(2)}`;
+        this.lblpromedioCostoDeEnvios.innerHTML = `$${promedioCostoDeEnvios.toFixed(2)}`;
+        this.lblpromedioTiempoEntregaBici.innerHTML = `${promedioTiempoEntregaBici.toFixed(2)} min`;
+        this.lblpromedioTiempo.innerHTML = `${promedioTiempo.toFixed(2)} min`;
+    }
+    mostrar() {
+        if (this.vista === null)
+            return;
+        this.vista.hidden = false;
+    }
+    ocultar() {
+        if (this.vista === null)
+            return;
+        this.vista.hidden = true;
+    }
+}
+//# sourceMappingURL=vDeliveryPlain.js.map
+
+===== dist\views\vEnvioBoostrap.js =====
+export default class vEnvioBootstrap {
+    inTipoEnvio;
+    inNumeroGuia;
+    inMontoPedido;
+    inDistancia;
+    inBolsoTermico;
+    inHoraPico;
+    inTiempoEntregaMin;
+    datosMoto;
+    datosBici;
+    btCancelar;
+    btAceptar;
+    modal;
+    constructor() {
+        this.inTipoEnvio = document.getElementById("envio_tipoEnvio");
+        this.inNumeroGuia = document.getElementById("envio_inNumeroGuia");
+        this.inMontoPedido = document.getElementById("envio_inMontoPedido");
+        this.inDistancia = document.getElementById("envio_inDistancia");
+        this.inBolsoTermico = document.getElementById("envio_inBolsoTermico");
+        this.inHoraPico = document.getElementById("envio_inHoraPico");
+        this.inTiempoEntregaMin = document.getElementById("envio_inTiempoEntregaMin");
+        this.datosMoto = document.getElementById("envio_datosMoto");
+        this.datosBici = document.getElementById("envio_datosBici");
+        this.btCancelar = document.getElementById("envio_btCancelar");
+        this.btAceptar = document.getElementById("envio_btAceptar");
+        const elementoModal = document.getElementById("envio");
+        this.modal = new bootstrap.Modal(elementoModal);
+        this.inTipoEnvio.addEventListener("change", () => this.actualizarCamposTipoEnvio());
+        this.actualizarCamposTipoEnvio();
+    }
+    actualizarCamposTipoEnvio() {
+        const esMoto = this.inTipoEnvio.value === "Moto";
+        this.datosMoto.hidden = !esMoto;
+        this.datosBici.hidden = esMoto;
+    }
+    get tipoEnvio() {
+        const tipoEnvio = this.inTipoEnvio.value;
+        if (tipoEnvio !== "Moto" && tipoEnvio !== "Bici") {
+            throw new Error(`Tipo de envío no válido: ${tipoEnvio}`);
+        }
+        return tipoEnvio;
+    }
+    get numeroGuia() {
+        return this.inNumeroGuia.value.trim();
+    }
+    get montoPedido() {
+        return this.inMontoPedido ? +this.inMontoPedido.value : 0;
+    }
+    get distancia() {
+        return this.inDistancia ? +this.inDistancia.value : 0;
+    }
+    get bolsoTermico() {
+        return this.inBolsoTermico ? this.inBolsoTermico.checked : false;
+    }
+    get horaPico() {
+        return this.inHoraPico ? this.inHoraPico.checked : false;
+    }
+    get tiempoEntregaMin() {
+        return this.inTiempoEntregaMin ? +this.inTiempoEntregaMin.value : 0;
+    }
+    onAceptar(callback) {
+        this.btAceptar.onclick = callback;
+    }
+    onCancelar(callback) {
+        this.btCancelar.onclick = callback;
+    }
+    mostrar() {
+        this.inTipoEnvio.value = "Moto";
+        this.inNumeroGuia.value = "";
+        this.inMontoPedido.value = "";
+        this.inDistancia.value = "";
+        this.inBolsoTermico.checked = false;
+        this.inHoraPico.checked = false;
+        this.inTiempoEntregaMin.value = "";
+        this.actualizarCamposTipoEnvio();
+        this.modal.show();
+    }
+    ocultar() {
+        this.modal.hide();
+    }
+}
+//# sourceMappingURL=vEnvioBoostrap.js.map
+
+===== dist\views\vEnvioPlain.js =====
+export default class vEnvioPlain {
+    tipoEnvio = "Moto";
+    selectTipoEnvio;
+    vista;
+    inNumeroGuia;
+    inMontoPedido;
+    inDistancia;
+    inBolsoTermico;
+    inHoraPico;
+    inTiempoEntregaMin;
+    btCancelar;
+    btAceptar;
+    constructor() {
+        this.vista = document.getElementById("envio");
+        this.selectTipoEnvio = document.getElementById("envio_tipoEnvio");
+        this.inNumeroGuia = document.getElementById("envio_inNumeroGuia");
+        this.inMontoPedido = document.getElementById("envio_inMontoPedido");
+        this.inDistancia = document.getElementById("envio_inDistancia");
+        this.inBolsoTermico = document.getElementById("envio_inBolsoTermico");
+        this.inHoraPico = document.getElementById("envio_inHoraPico");
+        this.inTiempoEntregaMin = document.getElementById("envio_inTiempoEntregaMin");
+        this.btCancelar = document.getElementById("envio_btCancelar");
+        this.btAceptar = document.getElementById("envio_btAceptar");
+        this.selectTipoEnvio.onchange = () => this.actualizarTipoEnvio();
+    }
+    actualizarTipoEnvio() {
+        this.tipoEnvio = this.selectTipoEnvio.value === "Bici" ? "Bici" : "Moto";
+        const datosMoto = document.getElementById("envio_datosMoto");
+        const datosBici = document.getElementById("envio_datosBici");
+        if (datosMoto)
+            datosMoto.hidden = this.tipoEnvio !== "Moto";
+        if (datosBici)
+            datosBici.hidden = this.tipoEnvio !== "Bici";
+    }
+    get numeroGuia() {
+        return this.inNumeroGuia.value.trim();
+    }
+    get montoPedido() {
+        return this.inMontoPedido ? +this.inMontoPedido.value : 0;
+    }
+    get distancia() {
+        return this.inDistancia ? +this.inDistancia.value : 0;
+    }
+    get bolsoTermico() {
+        return this.inBolsoTermico ? this.inBolsoTermico.checked : false;
+    }
+    get horaPico() {
+        return this.inHoraPico ? this.inHoraPico.checked : false;
+    }
+    get tiempoEntregaMin() {
+        return this.inTiempoEntregaMin ? +this.inTiempoEntregaMin.value : 0;
+    }
+    onAceptar(callback) {
+        this.btAceptar.onclick = callback;
+    }
+    onCancelar(callback) {
+        this.btCancelar.onclick = callback;
+    }
+    mostrar() {
+        if (this.vista === null)
+            return;
+        this.inNumeroGuia.value = "";
+        this.inMontoPedido.value = "";
+        this.inDistancia.value = "";
+        this.inBolsoTermico.checked = false;
+        this.inHoraPico.checked = false;
+        this.inTiempoEntregaMin.value = "";
+        this.selectTipoEnvio.value = "Moto";
+        this.actualizarTipoEnvio();
+        this.vista.hidden = false;
+    }
+    ocultar() {
+        if (this.vista === null)
+            return;
+        this.vista.hidden = true;
+    }
+}
+//# sourceMappingURL=vEnvioPlain.js.map
+
+===== index-Bootstrap.html =====
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delivery - Bootstrap</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body>
+
+  <div id="app-bootstrap" class="container mt-5">
+    <h2 class="mb-4"> 🏍️Servicio De Delivery De Comida Rápida🚲</h2>
+    <button type="button" class="btn btn-primary mb-3" id="body_btNuevoEnvio">Nuevo Envío</button>
+    <hr>
+
+    <!-- Tabla de envios procesados: -->
+    <table class="table table-striped table-bordered">
+      <thead class="table-dark">
+        <tr>
+          <th>Número de Guía</th>
+          <th>Costo de Envío</th>
+          <th>Tiempo de Entrega</th>
+        </tr>
+      </thead>
+      <tbody id="body_listaGuias">
+        <!-- Las filas se agregan dinámicamente -->
+      </tbody>
+    </table>
+
+    <!-- Resumen de los Envios: -->
+    <div class="card mt-3">
+      <div class="card-header fw-bold">Resumen de Envíos:</div>
+      <div class="card-body">
+        <p class="mb-1">El Total Recaudado en Envíos Por Moto:
+          <span id="body_lbltotalEnviosPorMotos" class="fw-bold text-success">$0.00</span>
+        </p>
+        <p class="mb-1">El Total Recaudado en Envíos Por Bicicleta:
+          <span id="body_lbltotalEnviosPorBicis" class="fw-bold text-success">$0.00</span>
+        </p>
+        <p class="mb-1">El Promedio General de Costo de Envíos:
+          <span id="body_lblpromedioCostoDeEnvios" class="fw-bold text-info">$0.00</span>
+        </p>
+        <p class="mb-1"> El Promedio De Tiempo de Entrega en Bicicleta:
+          <span id="body_lblpromedioTiempoEntregaBici" class="fw-bold text-info">0</span>
+        </p>
+        <p class="mb-1">Tiempo Promedio de Entrega:
+          <span id="body_lblpromedioTiempo" class="fw-bold text-info">0</span>
+        </p>
+        
+      </div>
+    </div>
+
+
+    <!-- Refistro de Datos: -->
+    <div class="modal fade" id="envio" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">📋 Registro de Envío</h5>
+          </div>
+          <div class="modal-body">
+
+            <div class="mb-2">
+              <label class="form-label">Tipo de Envío:</label>
+              <select class="form-select" id="envio_tipoEnvio">
+                <option value="Moto">Moto</option>
+                <option value="Bici">Bicicleta</option>
+              </select>
+            </div>
+
+            <div class="mb-2">
+              <label class="form-label">Número de Guía:</label>
+              <input type="text" class="form-control" id="envio_inNumeroGuia" placeholder="Ej: G100">
+            </div>
+
+            <div class="mb-2">
+              <label class="form-label">Monto del Pedido:</label>
+              <input type="number" class="form-control" id="envio_inMontoPedido" placeholder="Ej: 10" min="0">
+            </div>
+
+            <div id="envio_datosMoto" class="mt-3">
+              <label class="form-label">Distancia:</label>
+              <input type="number" class="form-control" id="envio_inDistancia" placeholder="Ej: 10k" min="0">
+            </div>
+
+            <div id="envio_datosBici" class="mt-3">
+              <div class="form-check">
+                <input type="checkbox" class="form-check-input" id="envio_inBolsoTermico">
+                <label class="form-check-label" for="envio_inBolsoTermico">Bolso Térmico</label>
+              </div>
+
+              <div class="form-check">
+                <input type="checkbox" class="form-check-input" id="envio_inHoraPico">
+                <label class="form-check-label" for="envio_inHoraPico">Hora Pico</label>
+              </div>
+
+              <div class="mb-2">
+              <label class="form-label">Tiempo de Entrega:</label>
+              <input type="number" class="form-control" id="envio_inTiempoEntregaMin" placeholder="Ej: 5m" min="0">
+            </div>
+          </div>
+        </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" id="envio_btCancelar">Cancelar</button>
+            <button type="button" class="btn btn-success" id="envio_btAceptar">Aceptar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script type="module">
+      import cDelivery from "./dist/controllers/cDelivery.js";
+      import cEnvio from "./dist/controllers/cEnvio.js";
+
+      // Importamos SOLO las vistas de Bootstrap
+      import vDeliveryBootstrap from "./dist/views/vDeliveryBoostrap.js";
+      import vEnvioBootstrap from "./dist/views/vEnvioBoostrap.js";
+
+      // 1. Instanciamos las vistas
+      const vistaDelivery = new vDeliveryBootstrap();
+      const vistaEnvio = new vEnvioBootstrap();
+
+      // 2. Inyectamos las vistas en los mismos controladores
+      const controladorEnvio = new cEnvio(vistaEnvio);
+      new cDelivery(vistaDelivery, controladorEnvio);
+    </script>
+</body>
+
+</html>
+
+===== index-PlainHTML.html =====
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Delivery - HTML Plano</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        #envio { margin-top: 20px; border: 1px solid #ccc; padding: 15px; width: 340px; }
+        #body_lbldetalle { margin: 10px 0; }
+        #resumen { margin-top: 15px; border: 1px solid #aaa; padding: 10px; background: #f9f9f9; }
+        label { display: block; margin: 6px 0 2px; }
+        input[type="text"], input[type="number"], select { width: 100%; padding: 4px; box-sizing: border-box; }
+        .check-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+        button { margin: 4px 2px; padding: 6px 14px; cursor: pointer; }
+    </style>
+</head>
+
+<body>
+
+    <section id="body">
+        <h2>🏍️Servicio De Delivery De Comida Rápida🚲</h2>
+        <button id="body_btNuevoEnvio">Nuevo Envío</button>
+        <hr>
+
+        <!-- Los envíos procesados aparecen aquí -->
+        <div id="body_lbldetalle">
+        </div>
+        <br>
+
+        <div id="resumen">
+            <strong>Resumen de Envíos:</strong><br>
+            <br>
+            El Total Recaudado en Envíos Por Moto: <span id="body_lbltotalEnviosPorMotos">$0.00</span>
+            <br>
+            El Total Recaudado en Envíos Por Bicicleta: <span id="body_lbltotalEnviosPorBicis">$0.00</span>
+            <br>
+            El Promedio General de Costo de Envíos es: <span id="body_lblpromedioCostoDeEnvios">$0.00</span>
+            <br>
+            El Promedio de Tiempo de Entrega es de: <span id="body_lblpromedioTiempoEntregaBici">0</span>
+            <br>
+            Tiempo Promedio de Entrega: <span id="body_lblpromedioTiempo">0</span> 
+        </div>
+    </section>
+
+    <!-- Formulario de registro de envio (oculto inicialmente) -->
+    <section id="envio" hidden>
+        <h5 id="envio_lblEnvio">📋 Registro de Envío</h5>
+
+        <label>Número de Guía:
+            <input type="text" id="envio_inNumeroGuia" placeholder="Ej: G100">
+        </label>
+
+        <label>Monto del Pedido:
+            <input type="number" id="envio_inMontoPedido" placeholder="Ej: 100" min="0">
+        </label>
+
+        <label>tipo de Envío:
+            <select id="envio_tipoEnvio">
+                <option value="Moto">Moto</option>
+                <option value="Bici">Bicicleta</option>
+            </select>
+        </label>
+
+        <!-- Solo para Moto -->
+        <div id="envio_datosMoto">
+            <label>Distancia (km):
+                <input type="number" id="envio_inDistancia" placeholder="Ej: 10" min="0">
+            </label>
+        </div>
+
+        <!-- Solo para Bicicleta -->
+        <div id="envio_datosBici" hidden>
+            <label>
+                <input type="checkbox" id="envio_inBolsoTermico"> Bolso Térmico
+            </label>
+
+            <label>
+                <input type="checkbox" id="envio_inHoraPico"> Hora Pico
+            </label>
+
+            <label>Tiempo de Entrega (min):
+                <input type="number" id="envio_inTiempoEntregaMin" placeholder="Ej: 10" min="0">
+            </label>
+        </div>
+
+        <br>
+        <button id="envio_btCancelar">Cancelar</button>
+        <button id="envio_btAceptar">Aceptar</button>
+    </section>
+
+    <script type="module">
+        import cDelivery from "./dist/controllers/cDelivery.js";
+        import cEnvio from "./dist/controllers/cEnvio.js";
+        import vDeliveryPlain from "./dist/views/vDeliveryPlain.js";
+        import vEnvioPlain from "./dist/views/vEnvioPlain.js";
+
+        const vistaDelivery = new vDeliveryPlain();
+        const vistaEnvio = new vEnvioPlain();
+        const controladorEnvio = new cEnvio(vistaEnvio);
+        new cDelivery(vistaDelivery, controladorEnvio);
+    </script>
+</body>
+
+</html>
+
+===== src\controllers\cDelivery.ts =====
+import mDelivery from "../models/mDelivery.js";
+import { iDelivery } from "../interfaces/iDelivery.js";
+import cEnvio from "./cEnvio.js";
+
+export default class cDelivery {
+    private mDelivery: mDelivery = new mDelivery();
+    private vDelivery: iDelivery;
+    private cEnvio: cEnvio;
+
+    constructor(vistaDelivery: iDelivery, controladorEnvio: cEnvio) {
+        this.vDelivery = vistaDelivery;
+        this.cEnvio = controladorEnvio;
+        this.vDelivery.onNuevoEnvio(() => this.procesar1Envio());
+    }
+    private procesar1Envio() {
+        this.cEnvio.solicitarEnvio((envio) => {
+            if (envio !== null) {
+                this.mDelivery.procesarEnvio(envio);
+                this.vDelivery.reportar({
+                    numeroGuia: envio.numeroGuia,
+                    montoPedido: envio.calcularCostoEnvioDeGuia(),
+                    tiempoEstimado: envio.tiempoEstimado(),
+                    
+                    totalEnviosPorMotos: this.mDelivery.totalEnviosPorMotos(),
+                    totalEnviosPorBicis: this.mDelivery.totalEnviosPorBicis(),
+                    promedioCostoDeEnvios: this.mDelivery.promedioCostoDeEnvios(),
+                    promedioTiempoEntregaBici: this.mDelivery.promedioTiempoEntregaBici(),
+                    promedioTiempo: this.mDelivery.promedioTiempo(),
+                    
+                });
+            }
+        });
+    }
+}
+
+
+===== src\controllers\cEnvio.ts =====
+import { iEnvio } from "../interfaces/iEnvio.js";
+import { mEnvio } from "../models/mEnvio.js";
+import { mMoto } from "../models/mMoto.js";
+import { mBici } from "../models/mBici.js";
+
+export default class cEnvio {
+    private vista: iEnvio;
+    private callback!: (envio: mEnvio | null) => void;
+    constructor(vista: iEnvio) {
+        this.vista = vista;
+        this.vista.onCancelar(() => this.btCancelarOnClick());
+        this.vista.onAceptar(() => this.btAceptarOnClick());
+    }
+    solicitarEnvio(callback: (envio: mEnvio | null) => void) {
+        this.callback = callback;
+        this.vista.mostrar();
+    }
+    private btCancelarOnClick() {
+        this.callback(null);
+        this.vista.ocultar();
+    }
+    private btAceptarOnClick() {
+        let envio: mEnvio;
+
+        if (this.vista.tipoEnvio === "Moto") {
+            envio = new mMoto({
+                numeroGuia: this.vista.numeroGuia,
+                montoPedido: this.vista.montoPedido,
+                distancia: this.vista.distancia,
+            });
+        } else {
+            envio = new mBici({
+                numeroGuia: this.vista.numeroGuia,
+                montoPedido: this.vista.montoPedido,
+                bolsoTermico: this.vista.bolsoTermico,
+                horaPico: this.vista.horaPico,
+                tiempoEntregaMin: this.vista.tiempoEntregaMin,
+            });
+        }
+
+        this.callback(envio);
+        this.vista.ocultar();
+    }
+}
+
+
+===== src\interfaces\iDelivery.ts =====
+export interface iDelivery {
+
+    onNuevoEnvio(callback: () => void): void;
+    reportar(datos: {
+        numeroGuia: string;
+        montoPedido: number;
+        tiempoEstimado: number;
+
+        totalEnviosPorMotos: number;
+        totalEnviosPorBicis: number;
+        promedioCostoDeEnvios: number;
+        promedioTiempoEntregaBici: number;
+        promedioTiempo: number;
+    }): void;
+}
+
+
+===== src\interfaces\iEnvio.ts =====
+export interface iEnvio {
+  tipoEnvio: "Moto" | "Bici";
+  get numeroGuia(): string;
+  get montoPedido(): number;
+  get distancia(): number;
+  get bolsoTermico(): boolean;
+  get horaPico(): boolean;
+  get tiempoEntregaMin(): number;
+  onCancelar(callback: () => void): void;
+  onAceptar(callback: () => void): void;
+  mostrar(): void;
+  ocultar(): void;
+}
+
+===== src\models\mBici.ts =====
+// CLASE MENOR DERIVADA — mBici.ts
+
+import { mEnvio } from "./mEnvio.js";
+
+export class mBici extends mEnvio {
+    private _bolsoTermico: boolean = false;
+    private _horaPico: boolean = false;
+    private _tiempoEntregaMin: number = 0;
+
+    constructor({
+        numeroGuia,
+        montoPedido,
+        bolsoTermico,
+        horaPico,
+        tiempoEntregaMin,
+    }: {
+        numeroGuia: string;
+        montoPedido: number;
+        bolsoTermico: boolean;
+        horaPico: boolean;
+        tiempoEntregaMin: number;
+    }) {
+        super({ numeroGuia, montoPedido });
+        this._bolsoTermico = bolsoTermico;
+        this._horaPico = horaPico;
+        this._tiempoEntregaMin = tiempoEntregaMin;
+    }
+    set bolsoTermico(value: boolean) {
+        this._bolsoTermico = value;
+    }
+    get bolsoTermico(): boolean {
+        return this._bolsoTermico;
+    }
+    set horaPico(value: boolean) {
+        this._horaPico = value;
+    }
+    get horaPico(): boolean {
+        return this._horaPico;
+    }
+    set tiempoEntregaMin(value: number) {
+        this._tiempoEntregaMin = value;
+    }
+    get tiempoEntregaMin(): number {
+        return this._tiempoEntregaMin;
+    }
+    override calcularCostoEnvioDeGuia(): number {
+        return this.costoEnvioDeGuia
+            + (this.bolsoTermico ? 1 : 0)
+            + (this.horaPico ? 1.25 : 0);
+    }
+    override tiempoEstimado(): number {
+        return this.tiempoBase + 12
+            + (this.horaPico ? 5 : 0)
+            + (this.bolsoTermico ? 2 : 0)
+    }
+}
+
+
+===== src\models\mDelivery.ts =====
+// CLASE MAYOR — mDelivery.ts
+// Acumula y procesa cualquier envio de forma polimórfica (sin arrays).
+
+import { mBici } from "./mBici.js";
+import { mEnvio } from "./mEnvio.js";
+import { mMoto } from "./mMoto.js";
+
+export default class mDelivery {
+    private acEnviosMoto: number = 0;
+    private acEnviosBici: number = 0;
+    private acEnviosGuia: number = 0;
+    private cntTotalEnviosGuia: number = 0;
+    private acTiempoEntregaBici: number = 0;
+    private cntRegistroBici: number = 0;
+    private acTiempoEstimado: number = 0;
+    private cntTiempoPromedio: number = 0;
+
+    procesarEnvio(envio: mEnvio): void {
+        if (envio instanceof mMoto) {
+            this.acEnviosMoto += envio.calcularCostoEnvioDeGuia();
+        }
+        else if (envio instanceof mBici) {
+            this.acEnviosBici += envio.calcularCostoEnvioDeGuia();
+
+        // Nuevo requerimiento Tiempo de Entrega de bicicleta
+            this.acTiempoEntregaBici += envio.tiempoEntregaMin;
+            this.cntRegistroBici++;
+        }
+        this.acEnviosGuia += envio.calcularCostoEnvioDeGuia();
+        this.cntTotalEnviosGuia++;
+
+        // Nuevo requerimiento Tiempo Estimado (polimorfismo)
+        this.acTiempoEstimado += envio.tiempoEstimado();
+        this.cntTiempoPromedio++;
+    }
+
+    totalEnviosPorMotos(): number {
+        return this.acEnviosMoto;
+    }
+    totalEnviosPorBicis(): number {
+        return this.acEnviosBici;
+    }
+    promedioCostoDeEnvios(): number {
+        if (this.cntTotalEnviosGuia > 0)
+            return (this.acEnviosGuia / this.cntTotalEnviosGuia);
+        return 0;
+    }
+    // Nuevo requerimiento Tiempo de Entrega de bicicleta
+    promedioTiempoEntregaBici(): number {
+        if (this.cntRegistroBici > 0)
+            return (this.acTiempoEntregaBici / this.cntRegistroBici);
+        return 0;
+    }
+    // Nuevo requerimiento Tiempo Estimado (polimorfismo)
+    promedioTiempo(): number {
+        if (this.cntTiempoPromedio > 0)
+            return (this.acTiempoEstimado / this.cntTiempoPromedio);
+        return 0;
+    }
+}
+
+
+===== src\models\mEnvio.ts =====
+// CLASE MENOR BASE — mEnvio.ts
+
+export abstract class mEnvio {
+    protected _numeroGuia: string = "";
+    protected _montoPedido: number = 0;
+
+    constructor({ 
+        numeroGuia, 
+        montoPedido,
+    }: {
+        numeroGuia: string;
+        montoPedido: number;
+    }) {
+        this._numeroGuia = numeroGuia.trim();
+        this._montoPedido = +montoPedido;
+    }
+    set numeroGuia(value: string) {
+        this._numeroGuia = value.trim();
+    }
+    get numeroGuia(): string {
+        return this._numeroGuia;
+    }
+    set montoPedido(value: number) {
+        this._montoPedido = +value;
+    }
+    get montoPedido(): number {
+        return this._montoPedido;
+    }
+    protected get costoEnvioDeGuia(): number {
+        return 2;
+    }
+    abstract calcularCostoEnvioDeGuia(): number;
+
+    protected get tiempoBase(): number {
+        return 10;
+    }
+    abstract tiempoEstimado(): number;
+}
+
+===== src\models\mMoto.ts =====
+// CLASE MENOR DERIVADA — mMoto.ts
+import { mEnvio } from "./mEnvio.js";
+
+export class mMoto extends mEnvio {
+    private _distancia: number = 0;
+
+    constructor({
+        numeroGuia,
+        montoPedido,
+        distancia,
+    }: {
+        numeroGuia: string;
+        montoPedido: number;
+        distancia: number;
+    }) {
+        super({ numeroGuia, montoPedido });
+        this._distancia = distancia;
+    }
+    set distancia(value: number) {
+        this._distancia = +value;
+    }
+    get distancia(): number {
+        return this._distancia;
+    }
+    override calcularCostoEnvioDeGuia(): number {
+        return this.costoEnvioDeGuia
+        + (this.distancia * 0.50) 
+        - (this.montoPedido > 25 ? 1.50 : 0);
+    }
+    override tiempoEstimado(): number {
+        return this.tiempoBase
+        + (this.distancia * 1.50)
+        - (this.montoPedido > 25 ? 2 : 0)
+    }
+}
+
+
+===== src\views\vDeliveryBoostrap.ts =====
+import { iDelivery } from "../interfaces/iDelivery.js";
+
+export default class Cl_vDeliveryBootstrap implements iDelivery {
+    private lbltotalEnviosPorMotos: HTMLElement;
+    private lbltotalEnviosPorBicis: HTMLElement;
+    private lblpromedioCostoDeEnvios: HTMLElement;
+    private lblpromedioTiempoEntregaBici: HTMLElement;
+    private lblpromedioTiempo: HTMLElement;
+    private listaGuias: HTMLTableSectionElement;
+    private btNuevoEnvio: HTMLButtonElement;
+    private vista: HTMLElement;
+
+    constructor() {
+        this.vista = document.getElementById("app-bootstrap") as HTMLElement;
+        this.btNuevoEnvio = document.getElementById("body_btNuevoEnvio") as HTMLButtonElement;
+        this.lbltotalEnviosPorMotos = document.getElementById("body_lbltotalEnviosPorMotos") as HTMLElement;
+        this.lbltotalEnviosPorBicis = document.getElementById("body_lbltotalEnviosPorBicis") as HTMLElement;
+        this.lblpromedioCostoDeEnvios = document.getElementById("body_lblpromedioCostoDeEnvios") as HTMLElement;
+        this.lblpromedioTiempoEntregaBici = document.getElementById("body_lblpromedioTiempoEntregaBici") as HTMLElement;
+        this.lblpromedioTiempo = document.getElementById("body_lblpromedioTiempo") as HTMLElement;
+        this.listaGuias = document.getElementById("body_listaGuias") as HTMLTableSectionElement;
+    }
+    onNuevoEnvio(callback: () => void): void {
+        this.btNuevoEnvio.onclick = callback;
+    }
+    reportar({
+        numeroGuia,
+        montoPedido,
+        tiempoEstimado,
+        totalEnviosPorMotos,
+        totalEnviosPorBicis,
+        promedioCostoDeEnvios,
+        promedioTiempoEntregaBici,
+        promedioTiempo,
+    }: {
+        numeroGuia: string;
+        montoPedido: number;
+        tiempoEstimado: number;
+        totalEnviosPorMotos: number;
+        totalEnviosPorBicis: number;
+        promedioCostoDeEnvios: number;
+        promedioTiempoEntregaBici: number;
+        promedioTiempo: number;
+
+    }): void {
+        const item = document.createElement("tr");
+        item.innerHTML = ` <td>${numeroGuia}</td>
+        <td class="text-start"> $${montoPedido.toFixed(2)}</td>
+        <td class="text-start"> ${tiempoEstimado} min</td> `;
+
+        this.listaGuias.append(item);
+
+        this.lbltotalEnviosPorMotos.innerHTML = `$${totalEnviosPorMotos.toFixed(2)}`;
+        this.lbltotalEnviosPorBicis.innerHTML = `$${totalEnviosPorBicis.toFixed(2)}`;
+        this.lblpromedioCostoDeEnvios.innerHTML = `$${promedioCostoDeEnvios.toFixed(2)}`;
+        this.lblpromedioTiempoEntregaBici.innerHTML = `${promedioTiempoEntregaBici.toFixed(2)} min`;
+        this.lblpromedioTiempo.innerHTML = `${promedioTiempo.toFixed(2)} min`;
+    }
+}
+
+
+===== src\views\vDeliveryPlain.ts =====
+import { iDelivery } from "../interfaces/iDelivery.js";
+
+export default class vDeliveryPlain implements iDelivery {
+    private vista: HTMLElement | null;
+    private btNuevoEnvio: HTMLButtonElement;
+    private lbldetalle: HTMLElement;
+    private lbltotalEnviosPorMotos: HTMLElement;
+    private lbltotalEnviosPorBicis: HTMLElement;
+    private lblpromedioCostoDeEnvios: HTMLElement;
+    private lblpromedioTiempoEntregaBici: HTMLElement;
+    private lblpromedioTiempo: HTMLElement;
+
+    constructor() {
+        this.vista = document.getElementById("body");
+        this.btNuevoEnvio = document.getElementById("body_btNuevoEnvio") as HTMLButtonElement;
+        this.lbldetalle = document.getElementById("body_lbldetalle") as HTMLElement;
+        this.lbltotalEnviosPorMotos = document.getElementById("body_lbltotalEnviosPorMotos") as HTMLElement;
+        this.lbltotalEnviosPorBicis = document.getElementById("body_lbltotalEnviosPorBicis") as HTMLElement;
+        this.lblpromedioCostoDeEnvios = document.getElementById("body_lblpromedioCostoDeEnvios") as HTMLElement;
+        this.lblpromedioTiempoEntregaBici = document.getElementById("body_lblpromedioTiempoEntregaBici") as HTMLElement;
+        this.lblpromedioTiempo = document.getElementById("body_lblpromedioTiempo") as HTMLElement;
+    }
+    onNuevoEnvio(callback: () => void): void {
+        this.btNuevoEnvio.onclick = callback;
+    }
+    reportar({
+        numeroGuia,
+        montoPedido,
+        tiempoEstimado,
+        totalEnviosPorMotos,
+        totalEnviosPorBicis,
+        promedioCostoDeEnvios,
+        promedioTiempoEntregaBici,
+        promedioTiempo,
+    }: {
+        numeroGuia: string;
+        montoPedido: number;
+        tiempoEstimado: number;
+        totalEnviosPorMotos: number;
+        totalEnviosPorBicis: number;
+        promedioCostoDeEnvios: number;
+        promedioTiempoEntregaBici: number;
+        promedioTiempo: number;
+    }): void {
+        const item = document.createElement("div");
+        item.innerHTML = `Guía ${numeroGuia}: <strong>$${montoPedido.toFixed(2)}</strong> -> <strong>${tiempoEstimado} min</strong>`;
+        this.lbldetalle.appendChild(item);
+
+        this.lbltotalEnviosPorMotos.innerHTML = `$${totalEnviosPorMotos.toFixed(2)}`;
+        this.lbltotalEnviosPorBicis.innerHTML = `$${totalEnviosPorBicis.toFixed(2)}`;
+        this.lblpromedioCostoDeEnvios.innerHTML = `$${promedioCostoDeEnvios.toFixed(2)}`;
+        this.lblpromedioTiempoEntregaBici.innerHTML = `${promedioTiempoEntregaBici.toFixed(2)} min`;
+        this.lblpromedioTiempo.innerHTML = `${promedioTiempo.toFixed(2)} min`;
+    }
+    mostrar(): void {
+        if (this.vista === null) return;
+        this.vista.hidden = false;
+    }
+    ocultar(): void {
+        if (this.vista === null) return;
+        this.vista.hidden = true;
+    }
+}
+
+
+===== src\views\vEnvioBoostrap.ts =====
+import { iEnvio } from "../interfaces/iEnvio.js";
+declare var bootstrap: any;
+
+export default class vEnvioBootstrap implements iEnvio {
+    private inTipoEnvio: HTMLSelectElement;
+    private inNumeroGuia: HTMLInputElement;
+    private inMontoPedido: HTMLInputElement;
+    private inDistancia: HTMLInputElement;
+    private inBolsoTermico: HTMLInputElement;
+    private inHoraPico: HTMLInputElement;
+    private inTiempoEntregaMin: HTMLInputElement;
+    private datosMoto: HTMLElement;
+    private datosBici: HTMLElement;
+    private btCancelar: HTMLButtonElement;
+    private btAceptar: HTMLButtonElement;
+    private modal: any;
+
+    constructor() {
+        this.inTipoEnvio = document.getElementById("envio_tipoEnvio") as HTMLSelectElement;
+        this.inNumeroGuia = document.getElementById("envio_inNumeroGuia") as HTMLInputElement;
+        this.inMontoPedido = document.getElementById("envio_inMontoPedido") as HTMLInputElement;
+        this.inDistancia = document.getElementById("envio_inDistancia") as HTMLInputElement;
+        this.inBolsoTermico = document.getElementById("envio_inBolsoTermico") as HTMLInputElement;
+        this.inHoraPico = document.getElementById("envio_inHoraPico") as HTMLInputElement;
+        this.inTiempoEntregaMin = document.getElementById("envio_inTiempoEntregaMin") as HTMLInputElement;
+        this.datosMoto = document.getElementById("envio_datosMoto") as HTMLElement;
+        this.datosBici = document.getElementById("envio_datosBici") as HTMLElement;
+        this.btCancelar = document.getElementById("envio_btCancelar") as HTMLButtonElement;
+        this.btAceptar = document.getElementById("envio_btAceptar") as HTMLButtonElement;
+        const elementoModal = document.getElementById("envio");
+        this.modal = new bootstrap.Modal(elementoModal);
+        this.inTipoEnvio.addEventListener("change", () => this.actualizarCamposTipoEnvio());
+        this.actualizarCamposTipoEnvio();
+    }
+    private actualizarCamposTipoEnvio(): void {
+        const esMoto = this.inTipoEnvio.value === "Moto";
+        this.datosMoto.hidden = !esMoto;
+        this.datosBici.hidden = esMoto;
+    }
+    get tipoEnvio(): "Moto" | "Bici" {
+        const tipoEnvio = this.inTipoEnvio.value;
+        if (tipoEnvio !== "Moto" && tipoEnvio !== "Bici") {
+            throw new Error(`Tipo de envío no válido: ${tipoEnvio}`);
+        }
+        return tipoEnvio;
+    }
+    get numeroGuia(): string {
+        return this.inNumeroGuia.value.trim();
+    }
+    get montoPedido(): number {
+        return this.inMontoPedido ? +this.inMontoPedido.value : 0;
+    }
+    get distancia(): number {
+        return this.inDistancia ? +this.inDistancia.value : 0;
+    }
+    get bolsoTermico(): boolean {
+        return this.inBolsoTermico ? this.inBolsoTermico.checked : false;
+    }
+    get horaPico(): boolean {
+        return this.inHoraPico ? this.inHoraPico.checked : false;
+    }
+    get tiempoEntregaMin(): number {
+        return this.inTiempoEntregaMin ? +this.inTiempoEntregaMin.value : 0;
+    }
+    onAceptar(callback: () => void): void {
+        this.btAceptar.onclick = callback;
+    }
+    onCancelar(callback: () => void): void {
+        this.btCancelar.onclick = callback;
+    }
+    mostrar(): void {
+        this.inTipoEnvio.value = "Moto";
+        this.inNumeroGuia.value = "";
+        this.inMontoPedido.value = "";
+        this.inDistancia.value = "";
+        this.inBolsoTermico.checked = false;
+        this.inHoraPico.checked = false;
+        this.inTiempoEntregaMin.value = "";
+        this.actualizarCamposTipoEnvio();
+        this.modal.show();
+    }
+    ocultar(): void {
+        this.modal.hide();
+    }
+}
+
+===== src\views\vEnvioPlain.ts =====
+import { iEnvio } from "../interfaces/iEnvio.js";
+
+export default class vEnvioPlain implements iEnvio {
+    tipoEnvio: "Moto" | "Bici" = "Moto";
+    private selectTipoEnvio: HTMLSelectElement;
+    private vista: HTMLElement;
+    private inNumeroGuia: HTMLInputElement;
+    private inMontoPedido: HTMLInputElement;
+    private inDistancia: HTMLInputElement;
+    private inBolsoTermico: HTMLInputElement;
+    private inHoraPico: HTMLInputElement;
+    private inTiempoEntregaMin: HTMLInputElement;
+    private btCancelar: HTMLButtonElement;
+    private btAceptar: HTMLButtonElement;
+
+    constructor() {
+        this.vista = document.getElementById("envio") as HTMLElement;
+        this.selectTipoEnvio = document.getElementById("envio_tipoEnvio") as HTMLSelectElement;
+        this.inNumeroGuia = document.getElementById("envio_inNumeroGuia") as HTMLInputElement;
+        this.inMontoPedido = document.getElementById("envio_inMontoPedido") as HTMLInputElement;
+        this.inDistancia = document.getElementById("envio_inDistancia") as HTMLInputElement;
+        this.inBolsoTermico = document.getElementById("envio_inBolsoTermico") as HTMLInputElement;
+        this.inHoraPico = document.getElementById("envio_inHoraPico") as HTMLInputElement;
+        this.inTiempoEntregaMin = document.getElementById("envio_inTiempoEntregaMin") as HTMLInputElement;
+        this.btCancelar = document.getElementById("envio_btCancelar") as HTMLButtonElement;
+        this.btAceptar = document.getElementById("envio_btAceptar") as HTMLButtonElement;
+        this.selectTipoEnvio.onchange = () => this.actualizarTipoEnvio();
+    }
+    private actualizarTipoEnvio(): void {
+        this.tipoEnvio = this.selectTipoEnvio.value === "Bici" ? "Bici" : "Moto";
+        const datosMoto = document.getElementById("envio_datosMoto");
+        const datosBici = document.getElementById("envio_datosBici");
+        if (datosMoto) datosMoto.hidden = this.tipoEnvio !== "Moto";
+        if (datosBici) datosBici.hidden = this.tipoEnvio !== "Bici";
+    }
+    get numeroGuia(): string {
+        return this.inNumeroGuia.value.trim();
+    }
+    get montoPedido(): number {
+        return this.inMontoPedido ? +this.inMontoPedido.value : 0;
+    }
+    get distancia(): number {
+        return this.inDistancia ? +this.inDistancia.value : 0;
+    }
+    get bolsoTermico(): boolean {
+        return this.inBolsoTermico ? this.inBolsoTermico.checked : false;
+    }
+    get horaPico(): boolean {
+        return this.inHoraPico ? this.inHoraPico.checked : false;
+    }
+    get tiempoEntregaMin(): number {
+        return this.inTiempoEntregaMin ? +this.inTiempoEntregaMin.value : 0;
+    }
+    onAceptar(callback: () => void): void {
+        this.btAceptar.onclick = callback;
+    }
+    onCancelar(callback: () => void): void {
+        this.btCancelar.onclick = callback;
+    }
+    mostrar(): void {
+        if (this.vista === null) return;
+        this.inNumeroGuia.value = "";
+        this.inMontoPedido.value = "";
+        this.inDistancia.value = "";
+        this.inBolsoTermico.checked = false;
+        this.inHoraPico.checked = false;
+        this.inTiempoEntregaMin.value = "";
+        this.selectTipoEnvio.value = "Moto";
+        this.actualizarTipoEnvio();
+        this.vista.hidden = false;
+    }
+    ocultar(): void {
+        if (this.vista === null) return;
+        this.vista.hidden = true;
+    }
+}
+
+===== tsconfig.json =====
+{
+  "compilerOptions": {
+    "target": "es2022" /* Set the JavaScript language version for emitted JavaScript and include compatible library declarations. */,
+    "module": "ES2022",
+    "rootDir": "./src" /* Specify the root folder within your source files. */,
+    "outDir": "./dist" /* Specify an output folder for all emitted files. */,
+    "sourceMap": true,
+    "noEmitOnError": true,
+    "esModuleInterop": true /* Emit additional JavaScript to ease support for importing CommonJS modules. This enables 'allowSyntheticDefaultImports' for type compatibility. */,
+    "forceConsistentCasingInFileNames": true /* Ensure that casing is correct in imports. */,
+    "strict": true /* Enable all strict type-checking options. */,
+    "skipLibCheck": true /* Skip type checking all .d.ts files. */,
+  }
+}
+
+

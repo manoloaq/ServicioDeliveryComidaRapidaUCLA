@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Delivery - HTML Plano</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        #envio { margin-top: 20px; border: 1px solid #ccc; padding: 15px; width: 340px; }
+        #body_lbldetalle { margin: 10px 0; }
+        #resumen { margin-top: 15px; border: 1px solid #aaa; padding: 10px; background: #f9f9f9; }
+        label { display: block; margin: 6px 0 2px; }
+        input[type="text"], input[type="number"], select { width: 100%; padding: 4px; box-sizing: border-box; }
+        .check-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+        button { margin: 4px 2px; padding: 6px 14px; cursor: pointer; }
+    </style>
+</head>
+
+<body>
+
+    <section id="body">
+        <h2>🏍️Servicio De Delivery De Comida Rápida🚲</h2>
+        <button id="body_btNuevoEnvio">Nuevo Envío</button>
+        <hr>
+
+        <!-- Los envíos procesados aparecen aquí -->
+        <div id="body_lbldetalle">
+        </div>
+        <br>
+
+        <div id="resumen">
+            <strong>Resumen de Envíos:</strong><br>
+            <br>
+            El Total Recaudado en Envíos Por Moto: <span id="body_lbltotalEnviosPorMotos">$0.00</span>
+            <br>
+            El Total Recaudado en Envíos Por Bicicleta: <span id="body_lbltotalEnviosPorBicis">$0.00</span>
+            <br>
+            El Promedio General de Costo de Envíos es: <span id="body_lblpromedioCostoDeEnvios">$0.00</span>
+            <br>
+            El Promedio de Tiempo de Entrega es de: <span id="body_lblpromedioTiempoEntregaBici">0</span>
+            <br>
+            Tiempo Promedio de Entrega: <span id="body_lblpromedioTiempo">0</span> 
+        </div>
+    </section>
+
+    <!-- Formulario de registro de envio (oculto inicialmente) -->
+    <section id="envio" hidden>
+        <h5 id="envio_lblEnvio">📋 Registro de Envío</h5>
+
+        <label>Número de Guía:
+            <input type="text" id="envio_inNumeroGuia" placeholder="Ej: G100">
+        </label>
+
+        <label>Monto del Pedido:
+            <input type="number" id="envio_inMontoPedido" placeholder="Ej: 100" min="0">
+        </label>
+
+        <label>tipo de Envío:
+            <select id="envio_tipoEnvio">
+                <option value="Moto">Moto</option>
+                <option value="Bici">Bicicleta</option>
+            </select>
+        </label>
+
+        <!-- Solo para Moto -->
+        <div id="envio_datosMoto">
+            <label>Distancia (km):
+                <input type="number" id="envio_inDistancia" placeholder="Ej: 10" min="0">
+            </label>
+        </div>
+
+        <!-- Solo para Bicicleta -->
+        <div id="envio_datosBici" hidden>
+            <label>
+                <input type="checkbox" id="envio_inBolsoTermico"> Bolso Térmico
+            </label>
+
+            <label>
+                <input type="checkbox" id="envio_inHoraPico"> Hora Pico
+            </label>
+
+            <label>Tiempo de Entrega (min):
+                <input type="number" id="envio_inTiempoEntregaMin" placeholder="Ej: 10" min="0">
+            </label>
+        </div>
+
+        <br>
+        <button id="envio_btCancelar">Cancelar</button>
+        <button id="envio_btAceptar">Aceptar</button>
+    </section>
+
+    <script type="module">
+        import cDelivery from "./dist/controllers/cDelivery.js";
+        import cEnvio from "./dist/controllers/cEnvio.js";
+        import vDeliveryPlain from "./dist/views/vDeliveryPlain.js";
+        import vEnvioPlain from "./dist/views/vEnvioPlain.js";
+
+        const vistaDelivery = new vDeliveryPlain();
+        const vistaEnvio = new vEnvioPlain();
+        const controladorEnvio = new cEnvio(vistaEnvio);
+        new cDelivery(vistaDelivery, controladorEnvio);
+    </script>
+</body>
+
+</html>
